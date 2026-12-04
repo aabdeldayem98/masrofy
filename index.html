@@ -249,7 +249,7 @@ textarea.inp{min-height:90px;direction:ltr}
 .sortable-ghost{opacity:.4}
 #eyeBtn{cursor:pointer;background:transparent;border:1px solid rgba(244,241,232,.25);color:var(--hdink);width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0}#eyeBtn svg{width:18px;height:18px}#eyeBtn:hover{border-color:var(--gold);color:var(--gold)}
 .privacy .pl,.privacy [data-wopen],.privacy [data-hq],.privacy [data-sp-a]{-webkit-text-security:disc;text-security:disc}
-#lock{position:fixed;inset:0;z-index:30;background:var(--hd);color:var(--hdink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+#lock{position:fixed;inset:0;z-index:95;background:var(--hd);color:var(--hdink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
 #lockDots{display:flex;gap:12px}#lockDots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--gold)}#lockDots i.on{background:var(--gold)}
 .lockKeys{display:grid;grid-template-columns:repeat(3,72px);gap:12px;direction:ltr}.lockKeys button{height:72px;border-radius:50%;border:1px solid rgba(244,241,232,.25);background:transparent;color:inherit;font-size:24px;cursor:pointer}
 .lockKeys button:active{background:rgba(244,241,232,.12)}
@@ -1388,27 +1388,52 @@ const FX_LIST=['EGP','USD','EUR','SAR','AED','GBP','KWD','QAR','TRY'];
 const FX_SYM={EGP:'ج.م',USD:'$',EUR:'€',SAR:'ر.س',AED:'د.إ',GBP:'£',KWD:'د.ك',QAR:'ر.ق',TRY:'₺'};
 function fxRate(c){if(c==='EGP')return 1;const u=usdNow();if(c==='USD')return u;const r=(PR.rates||{})[c];return r&&u?Math.round(u/r*10000)/10000:0}
 /* ---- jamʿeya: organizer ---- */
-function jamOrgCard(j,ed){const cur=ymOf(today()),P_=j.people||[],n=+j.members||P_.length||1,months=[];for(let x=0;x<n;x++)months.push(shiftYm(j.start||cur,x));const mk=j.marks||{};
- const recvOf=k=>P_.find(p=>(mk[k]||{}).r===p.id),receiverPlan=k=>P_.find(p=>shiftYm(j.start||cur,(+p.turn||1)-1)===k);
- const thisK=months.includes(cur)?cur:null,paidNow=thisK?((mk[cur]||{}).p||[]).length:0,expectNow=P_.reduce((a,p)=>a+(+p.amt||+j.amt||0),0),collected=thisK?P_.filter(p=>((mk[cur]||{}).p||[]).includes(p.id)).reduce((a,p)=>a+(+p.amt||+j.amt||0),0):0;
- return`<div class="card jcard"><div class="hh">${ed?`<button class="icbtn" data-act="icPick" data-kind="jam" data-id="${esc(j.id)}">${ico(j)}</button>`:ico(j)}<div style="flex:1"><b>${esc(j.n)}</b> <span class="tag">أنا المنظم</span><div class="mut" style="font-size:13px">${money(j.amt)} × ${L2(n+' شهر',n+' months')} · ${P_.length} <span>مشترك</span></div></div></div>
- ${thisK?`<div class="hrow"><span><span>الشهر ده اتجمع</span> <b>${money(collected)}</b> <span>من</span> ${money(expectNow)} <span class="mut">(${paidNow}/${P_.length})</span></span><span>${receiverPlan(cur)?`<span>بيقبض</span> <b>${esc(receiverPlan(cur).n)}</b>`:''}</span></div>`:''}
+const rcvOf=m=>!m?[]:Array.isArray(m.r)?m.r:(m.r?[m.r]:[]);
+function orgModel(j){const cur=ymOf(today()),st=j.start||cur,P_=j.people||[],amtOf=p=>+p.amt||+j.amt||0,maxT=P_.reduce((a,p)=>Math.max(a,+p.turn||1),0);
+ const n=Math.max(+j.members||0,maxT,1),months=[];for(let x=0;x<n;x++)months.push(shiftYm(st,x));
+ const turnK=p=>shiftYm(st,(+p.turn||1)-1),M=P_.reduce((a,p)=>a+amtOf(p),0),mk=j.marks||{};
+ const rcvRows=k=>P_.filter(p=>turnK(p)===k),payout=p=>{const g=rcvRows(turnK(p)),t=g.reduce((a,x)=>a+amtOf(x),0);return t?Math.round(M*amtOf(p)/t):0};
+ return{cur,st,P_,n,months,turnK,M,mk,amtOf,rcvRows,payout}}
+function jamOrgCard(j,ed){const O=orgModel(j),cur=O.cur,P_=O.P_,n=O.n,months=O.months,mk=O.mk;
+ const receiverPlan=k=>O.rcvRows(k);
+ const thisK=months.includes(cur)?cur:null,paidNow=thisK?((mk[cur]||{}).p||[]).length:0,expectNow=O.M,nm_=new Set(P_.map(p=>p.n.trim())).size,collected=thisK?P_.filter(p=>((mk[cur]||{}).p||[]).includes(p.id)).reduce((a,p)=>a+(+p.amt||+j.amt||0),0):0;
+ return`<div class="card jcard"><div class="hh">${ed?`<button class="icbtn" data-act="icPick" data-kind="jam" data-id="${esc(j.id)}">${ico(j)}</button>`:ico(j)}<div style="flex:1"><b>${esc(j.n)}</b> <span class="tag">أنا المنظم</span><div class="mut" style="font-size:13px">${money(j.amt)} × ${L2(n+' شهر',n+' months')} · ${L2(P_.length+' نفر · '+nm_+' مشترك',P_.length+' shares · '+nm_+' members')}</div></div></div>
+ ${thisK?`<div class="hrow"><span><span>الشهر ده اتجمع</span> <b>${money(collected)}</b> <span>من</span> ${money(expectNow)} <span class="mut">(${paidNow}/${P_.length})</span></span><span>${receiverPlan(cur).length?`<span>بيقبض</span> <b>${receiverPlan(cur).map(p=>esc(p.n)).join('، ')}</b>`:''}</span></div>`:''}
  <div class="orgw"><table class="org"><thead><tr><th>المشترك</th><th>دوره</th>${months.map(k=>`<th class="${k===cur?'now':''}">${esc(LANG==='en'?MN_EN[+k.slice(5)-1].slice(0,3):MN_AR[+k.slice(5)-1])}</th>`).join('')}</tr></thead><tbody>
- ${P_.map(p=>`<tr><td><b>${esc(p.n)}</b><small class="mut" style="display:block">${money(p.amt||j.amt)}</small></td><td>${esc(ymLabel(shiftYm(j.start||cur,(+p.turn||1)-1)))}</td>${months.map(k=>{const pd=((mk[k]||{}).p||[]).includes(p.id),rv=(mk[k]||{}).r===p.id,turn=shiftYm(j.start||cur,(+p.turn||1)-1)===k;
+ ${P_.map(p=>`<tr><td><b>${esc(p.n)}</b><small class="mut" style="display:block">${money(p.amt||j.amt)}</small></td><td>${esc(ymLabel(O.turnK(p)))}</td>${months.map(k=>{const pd=((mk[k]||{}).p||[]).includes(p.id),rv=rcvOf(mk[k]).includes(p.id),turn=O.turnK(p)===k;
   return`<td class="${k===cur?'now':''}"><button class="ocell${pd?' p':''}${turn?' t':''}" ${ed?`data-act="orgPay" data-id="${esc(j.id)}" data-p="${esc(p.id)}" data-k="${k}"`:'disabled'} data-tip="${esc(p.n)} · ${esc(ymLabel(k))}: ${pd?'دفع':'مادفعش'}${turn?(rv?' · قبض ✓':' · دوره يقبض'):''}">${pd?'✓':''}${turn?(rv?'★':'☆'):''}</button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
  <p class="note" style="font-size:12px">${L2('✓ دفع القسط · ☆ دوره يقبض · ★ قبض. دوس على الخانة عشان تعلّم إنه دفع، ودوس على ☆ مرتين عشان تعلّم إنه قبض.','✓ paid · ☆ their turn to receive · ★ received. Tap a cell to mark paid; tap ☆ twice to mark received.')}</p>
- ${ed?`<div class="acts"><button class="btn sm" data-act="orgPeople" data-id="${esc(j.id)}">المشتركين</button>${thisK?`<button class="btn sm ghost" data-act="orgNudge" data-id="${esc(j.id)}">📲 فكّر اللي مادفعوش</button>`:''}<button class="chip" data-act="jamEdit" data-id="${esc(j.id)}">تعديل</button></div>`:''}</div>`}
+ <div class="acts"><button class="btn sm ghost" data-act="orgSum" data-id="${esc(j.id)}">📋 ${L2('ملخص الجمعية','Summary')}</button>${ed?`<button class="btn sm" data-act="orgPeople" data-id="${esc(j.id)}">المشتركين</button>${thisK?`<button class="btn sm ghost" data-act="orgNudge" data-id="${esc(j.id)}">📲 فكّر اللي مادفعوش</button>`:''}<button class="chip" data-act="jamEdit" data-id="${esc(j.id)}">تعديل</button>`:''}</div></div>`}
+function orgSummary(id){const j=cfg.jam.find(x=>x.id===id);if(!j)return;const O=orgModel(j),G=new Map();
+ for(const p of O.P_){const key=p.n.trim();if(!G.has(key))G.set(key,[]);G.get(key).push(p)}
+ const paidOf=p=>O.months.filter(k=>((O.mk[k]||{}).p||[]).includes(p.id)).length*O.amtOf(p);
+ const people=[...G.entries()].map(([name,rows])=>{const monthly=rows.reduce((a,p)=>a+O.amtOf(p),0),due=monthly*O.n,paid=rows.reduce((a,p)=>a+paidOf(p),0),pays=rows.map(p=>({k:O.turnK(p),v:O.payout(p),got:rcvOf(O.mk[O.turnK(p)]).includes(p.id)})).sort((a,b)=>a.k<b.k?-1:1),pot=pays.reduce((a,x)=>a+x.v,0),got=pays.filter(x=>x.got).reduce((a,x)=>a+x.v,0);
+  return{name,rows,monthly,due,paid,pays,pot,got}}).sort((a,b)=>a.pays[0].k<b.pays[0].k?-1:1);
+ const kv=(a,b)=>`<div class="hrow" style="padding:3px 0"><span class="mut">${a}</span><b>${b}</b></div>`;
+ const byMonth=O.months.map(k=>{const r=O.rcvRows(k),m=O.mk[k]||{},col=O.P_.filter(p=>(m.p||[]).includes(p.id)).reduce((a,p)=>a+O.amtOf(p),0);
+  return`<tr class="${k===O.cur?'now':''}"><td>${esc(ymLabel(k))}</td><td style="text-align:start;white-space:normal">${r.length?r.map(p=>`${esc(p.n)} <small class="mut">(${money(O.payout(p))})</small>${rcvOf(m).includes(p.id)?' ★':''}`).join('<br>'):`<span class="mut">${L2('مفيش حد','nobody')}</span>`}</td><td>${money(col)}<small class="mut" style="display:block">${L2('من','of')} ${money(O.M)}</small></td></tr>`}).join('');
+ const free=O.months.filter(k=>!O.rcvRows(k).length).length;
+ $('#sheetBody').innerHTML=`<h3 style="margin-top:0">📋 ${L2('ملخص','Summary of')} «${esc(j.n)}»</h3>
+ <div class="card" style="margin-bottom:10px">${kv(L2('عدد الأنفار','Shares'),O.P_.length)}${kv(L2('عدد المشتركين','Members'),people.length)}${kv(L2('القبض الشهري','Monthly pot'),money(O.M))}${kv(L2('مدة الجمعية','Duration'),L2(O.n+' شهر',O.n+' months'))}${free?`<p class="note" style="margin:6px 0 0">⚠️ ${L2(free+' شهر من غير حد يقبض','month(s) with no receiver: '+free)}</p>`:''}</div>
+ <h4 style="margin:12px 0 6px">${L2('حسب المشترك','By member')}</h4>
+ ${people.map(x=>`<div class="card" style="margin-bottom:8px"><div class="hrow"><b>${esc(x.name)}</b><span class="tag">${L2(x.rows.length+' نفر',x.rows.length+(x.rows.length>1?' shares':' share'))}</span></div>
+  ${kv(L2('القسط الشهري','Monthly installment'),money(x.monthly))}${kv(L2('إجمالي اشتراكه','Total contribution'),money(x.due))}${kv(L2('دفع لحد دلوقتي','Paid so far'),money(x.paid))}${kv(L2('فاضل عليه','Remaining'),money(Math.max(0,x.due-x.paid)))}${kv(L2('إجمالي قبضه','Total payout'),money(x.pot))}${kv(L2('قبض فعلاً','Received'),money(x.got))}
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${x.pays.map(p=>`<span class="chip" style="cursor:default">${p.got?'★':'☆'} ${esc(ymLabel(p.k))}: ${money(p.v)}</span>`).join('')}</div>
+  ${x.pot!==x.due?`<p class="note" style="margin:6px 0 0">${x.pot>x.due?L2('هيقبض أكتر من اشتراكه بـ','Receives more than contributes by')+' '+money(x.pot-x.due):L2('هيقبض أقل من اشتراكه بـ','Receives less than contributes by')+' '+money(x.due-x.pot)}</p>`:''}</div>`).join('')}
+ <h4 style="margin:12px 0 6px">${L2('حسب الشهر','By month')}</h4>
+ <div class="orgw"><table class="org"><thead><tr><th>${L2('الشهر','Month')}</th><th>${L2('بيقبض','Receives')}</th><th>${L2('اتجمع','Collected')}</th></tr></thead><tbody>${byMonth}</tbody></table></div>
+ <div class="acts" style="margin-top:12px"><button class="btn ghost" data-act="closeSheet">${L2('قفل','Close')}</button></div>`;openSheet()}
 function orgPeopleForm(id){const j=cfg.jam.find(x=>x.id===id);if(!j)return;const P_=j.people||[];
- $('#sheetBody').innerHTML=`<h3 style="margin-top:0">مشتركين «${esc(j.n)}»</h3><p class="note">اكتب اسم كل مشترك، وقسطه (لو مختلف)، ودوره رقم كام.</p>
+ $('#sheetBody').innerHTML=`<h3 style="margin-top:0">مشتركين «${esc(j.n)}»</h3><p class="note">اكتب اسم كل مشترك، وقسطه (لو مختلف)، ودوره رقم كام.</p><p class="note" style="font-size:12px">${L2('💡 لو أكتر من حد هيقبضوا مع بعض في نفس الشهر، اكتبلهم نفس رقم الدور (والقبض بيتقسم عليهم حسب أقساطهم). ولو حد داخل بأكتر من نفر، اكتب اسمه في أكتر من سطر بنفس الطريقة.','💡 If several people share the same month\'s pot, give them the same turn number (the pot is split by their installments). If someone has more than one share, add their name on more than one row, spelled the same.')}</p><datalist id="orgNames">${[...new Set(P_.map(p=>p.n))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
  <div id="orgRows">${P_.map(p=>orgRow(p,j)).join('')}</div><button class="chip" data-act="orgAddRow">+ مشترك</button>
  <div class="acts" style="margin-top:12px"><button class="btn" data-act="orgPeopleSave" data-id="${esc(id)}">حفظ</button><button class="btn ghost" data-act="closeSheet">إلغاء</button></div>`;if(!P_.length)$('#orgRows').insertAdjacentHTML('beforeend',orgRow({},j));openSheet()}
-const orgRow=(p,j)=>`<div class="orow" data-pid="${esc(p.id||'')}"><input class="inp" data-o="n" value="${esc(p.n||'')}" placeholder="الاسم"><input class="inp" data-o="amt" inputmode="decimal" value="${esc(p.amt||'')}" placeholder="${esc(j?.amt||'القسط')}"><input class="inp" data-o="turn" type="number" min="1" value="${esc(p.turn||'')}" placeholder="الدور"><button class="ib" data-act="orgDelRow" aria-label="شيل">✕</button></div>`;
+const orgRow=(p,j)=>`<div class="orow" data-pid="${esc(p.id||'')}"><input class="inp" data-o="n" list="orgNames" value="${esc(p.n||'')}" placeholder="الاسم"><input class="inp" data-o="amt" inputmode="decimal" value="${esc(p.amt||'')}" placeholder="${esc(j?.amt||'القسط')}"><input class="inp" data-o="turn" type="number" min="1" value="${esc(p.turn||'')}" placeholder="الدور"><button class="ib" data-act="orgDelRow" aria-label="شيل">✕</button></div>`;
 function orgPeopleSave(id){const j=cfg.jam.find(x=>x.id===id),rows=[...document.querySelectorAll('#orgRows .orow')];const P_=[];
  for(const r of rows){const n=r.querySelector('[data-o=n]').value.trim();if(!n)continue;P_.push({id:r.dataset.pid||'p_'+uid(),n,amt:num(r.querySelector('[data-o=amt]').value)||0,turn:parseInt(r.querySelector('[data-o=turn]').value)||P_.length+1})}
- j.people=P_;if(P_.length>(+j.members||0))j.members=P_.length;closeSheet();saveCfg('jam');toast('اتحفظ ✓')}
-function orgToggle(id,pid,k){const j=cfg.jam.find(x=>x.id===id);if(!j)return;j.marks=j.marks||{};const m=j.marks[k]=j.marks[k]||{p:[],r:''};const p=(j.people||[]).find(x=>x.id===pid);
- const turn=p&&shiftYm(j.start,(+p.turn||1)-1)===k,paid=m.p.includes(pid);
- if(!paid)m.p.push(pid);else if(turn&&m.r!==pid)m.r=pid;else{m.p=m.p.filter(x=>x!==pid);if(m.r===pid)m.r=''}
+ j.people=P_;const mT=P_.reduce((a,p)=>Math.max(a,p.turn),0);if(mT>(+j.members||0))j.members=mT;closeSheet();saveCfg('jam');toast('اتحفظ ✓')}
+function orgToggle(id,pid,k){const j=cfg.jam.find(x=>x.id===id);if(!j)return;j.marks=j.marks||{};const m=j.marks[k]=j.marks[k]||{p:[],r:[]};m.p=m.p||[];const p=(j.people||[]).find(x=>x.id===pid);
+ const turn=p&&orgModel(j).turnK(p)===k,paid=m.p.includes(pid),r=rcvOf(m);
+ if(!paid)m.p.push(pid);else if(turn&&!r.includes(pid))m.r=[...r,pid];else{m.p=m.p.filter(x=>x!==pid);m.r=r.filter(x=>x!==pid)}
  saveCfg('jam')}
 function orgNudge(id){const j=cfg.jam.find(x=>x.id===id),cur=ymOf(today()),m=(j.marks||{})[cur]||{p:[]},late=(j.people||[]).filter(p=>!m.p.includes(p.id));if(!late.length){toast('كله دفع الشهر ده ✓');return}
  const msg=L2(`السلام عليكم 🌷 تذكير بقسط جمعية «${j.n}» لشهر ${ymLabel(cur)}: ${fmt(j.amt)} ج.م. شكراً!`,`Hi 🌷 a reminder about the «${j.n}» jamʿeya installment for ${ymLabel(cur)}: ${fmt(j.amt)} EGP. Thanks!`);
@@ -1932,6 +1957,7 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
  if(act==='orgPeopleSave'){orgPeopleSave(id);return}
  if(act==='orgPay'){orgToggle(id,a.dataset.p,a.dataset.k);return}
  if(act==='orgNudge'){orgNudge(id);return}
+ if(act==='orgSum'){orgSummary(id);return}
  if(act==='debtNudge'){debtNudge(a.dataset.n,+a.dataset.v);return}
  if(act==='obNext'){obCollect();if(OB.step<3){OB.step++;obDraw()}else obFinish();return}
  if(act==='obBack'){obCollect();OB.step--;obDraw();return}
@@ -1961,8 +1987,8 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
  else if(act==='toggleKeys'){try{localStorage.setItem('masrofy-keys',keysHidden()?'show':'hide')}catch(_){}applyKeys();if(keysHidden())$('#expr').focus()}
  else if(act==='saveFav')saveFav();
  else if(act==='favUse')useFav(id);
- else if(act==='pinOn'){const a1=$('#pin1').value,a2=$('#pin2').value;if(!/^\d{4,6}$/.test(a1)){toast('الرقم لازم يكون من ٤ لـ ٦ أرقام');return}if(a1!==a2){toast('الرقمين مش زي بعض');return}try{localStorage.setItem(PINK,await hashPin(a1))}catch(_){}renderLockCard();toast('القفل اتشغّل ✓')}
- else if(act==='pinOff'){try{localStorage.removeItem(PINK)}catch(_){}renderLockCard();toast('القفل اتلغى')}
+ else if(act==='pinOn'){const a1=$('#pin1').value,a2=$('#pin2').value;if(!/^\d{4,6}$/.test(a1)){toast('الرقم لازم يكون من ٤ لـ ٦ أرقام');return}if(a1!==a2){toast('الرقمين مش زي بعض');return}try{localStorage.setItem(PINK,await hashPin(a1));localStorage.setItem(PINK+'-len',String(a1.length))}catch(_){}renderLockCard();toast('القفل اتشغّل ✓')}
+ else if(act==='pinOff'){try{localStorage.removeItem(PINK);localStorage.removeItem(PINK+'-len')}catch(_){}renderLockCard();toast('القفل اتلغى')}
  else if(act==='cat'){E.cat=id;renderAdd()}
  else if(act==='bucket'){E.b=id;renderAdd()}
  else if(act==='adding'){E.adding=a.dataset.what;renderAdd()}
@@ -2120,9 +2146,10 @@ const PINK='masrofy-pin';let PIN_IN='',HIDDEN_AT=0;
 async function hashPin(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('masrofy:'+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(_){let h=7;for(const c of 'masrofy:'+p)h=(h*31+c.charCodeAt(0))>>>0;return'f'+h}}
 const pinSet=()=>{try{return!!localStorage.getItem(PINK)}catch(_){return false}};
 function showLock(){if(!pinSet())return;PIN_IN='';$('#lock').hidden=false;drawLock();$('#bioBtn').hidden=!bioOn();if(bioOn())setTimeout(bioUnlock,300)}
-function drawLock(){$('#lockDots').innerHTML=Array.from({length:6},(_,j)=>`<i class="${j<PIN_IN.length?'on':''}"></i>`).join('')}
-async function lockKey(k){if(k==='⌫')PIN_IN=PIN_IN.slice(0,-1);else if(PIN_IN.length<6)PIN_IN+=k;drawLock();
- if(PIN_IN.length>=4){const h=await hashPin(PIN_IN);let s='';try{s=localStorage.getItem(PINK)}catch(_){}if(h===s){$('#lock').hidden=true;PIN_IN=''}else if(PIN_IN.length===6){$('#lockMsg').textContent=T('الرقم غلط');PIN_IN='';setTimeout(()=>{drawLock();$('#lockMsg').textContent=''},700)}}}
+const pinLen=()=>{try{return +localStorage.getItem(PINK+'-len')||0}catch(_){return 0}};
+function drawLock(){$('#lockDots').innerHTML=Array.from({length:pinLen()||6},(_,j)=>`<i class="${j<PIN_IN.length?'on':''}"></i>`).join('')}
+async function lockKey(k){const max=pinLen()||6;if(k==='⌫')PIN_IN=PIN_IN.slice(0,-1);else if(PIN_IN.length<max)PIN_IN+=k;drawLock();
+ if(PIN_IN.length>=4){const h=await hashPin(PIN_IN);let s='';try{s=localStorage.getItem(PINK)}catch(_){}if(h===s){try{localStorage.setItem(PINK+'-len',String(PIN_IN.length))}catch(_){}$('#lock').hidden=true;PIN_IN=''}else if(PIN_IN.length===max){$('#lockMsg').textContent=T('الرقم غلط');PIN_IN='';setTimeout(()=>{drawLock();$('#lockMsg').textContent=''},700)}}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')HIDDEN_AT=Date.now();else if(HIDDEN_AT&&Date.now()-HIDDEN_AT>120000)showLock()});
 function renderLockCard(){const b=$('#pinBox');if(!b)return;b.innerHTML=pinSet()?`<p><span class="in">●</span> القفل شغال على الجهاز ده.</p><div class="acts"><button class="btn sm ghost" data-act="pinOff">إلغاء القفل</button>${bioOn()?'<button class="btn sm ghost" data-act="bioOff">إلغاء البصمة</button>':'<button class="btn sm" data-act="bioOn">فتح بالبصمة / Windows Hello</button>'}</div>${bioOn()?'<p class="note"><span class="in">●</span> البصمة شغالة على الجهاز ده.</p>':''}`:
  `<p class="note">رقم سري من ٤ لـ ٦ أرقام بيتطلب لما تفتح التطبيق على الجهاز ده، أو ترجعله بعد دقيقتين.</p><div class="row2"><input class="inp" id="pin1" type="password" inputmode="numeric" maxlength="6" placeholder="الرقم السري" autocomplete="new-password"><input class="inp" id="pin2" type="password" inputmode="numeric" maxlength="6" placeholder="أكّد الرقم" autocomplete="new-password"></div><div class="acts" style="margin-top:10px"><button class="btn sm" data-act="pinOn">تشغيل القفل</button></div>`}
