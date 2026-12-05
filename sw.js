@@ -2,7 +2,7 @@
 importScripts('config.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 const C = self.MASROFY_CONFIG || {};
-const CACHE = 'masrofy-v20';
+const CACHE = 'masrofy-v31';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './badge-96.png', './notif-192.png', './badge-mono-96.png'];
 const ICON = new URL('notif-192.png', self.registration.scope).href, BADGE = new URL('badge-mono-96.png', self.registration.scope).href;
 
@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;
+  if (e.request.headers.has('range') || /\.mp4$/.test(u.pathname)) return; // الفيديو بيتحمّل من النت على طول
   e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
 });
@@ -50,8 +51,9 @@ self.addEventListener('notificationclick', e => {
     );
     return;
   }
+  const go = d.url || './', wantAdd = /a=add/.test(go);
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(cs => {
-    for (const c of cs) if ('focus' in c) return c.focus();
-    return self.clients.openWindow('./');
+    for (const c of cs) if ('focus' in c) { if (wantAdd) c.postMessage('add'); return c.focus(); }
+    return self.clients.openWindow(go);
   }));
 });
